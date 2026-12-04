@@ -1,6 +1,6 @@
-// Pemindai: energi + pulsa scan. Scan menghabiskan 25 energi; energi
-// terisi pelan, lebih cepat di dekat lander. Pulsa mengembang dan
-// mengungkap fosil selagi cincinnya melewati mereka.
+// Scanner: energy + scan pulse. A scan costs 25 energy; energy
+// recharges slowly, faster near the lander. The pulse expands and
+// reveals fossils as its ring passes over them.
 export const SCAN_COST = 25;
 export const SCAN_RADIUS = 300;
 export const SCAN_MAX_ENERGY = 100;

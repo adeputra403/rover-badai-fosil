@@ -1,5 +1,5 @@
-// Badai: hitung mundur satu ekspedisi. Tiga fase — tenang, mendekat,
-// tiba — mengatur kabut debu, kecepatan rover, dan akhir ekspedisi.
+// Storm: one expedition's countdown. Three phases — calm, approaching,
+// arrived — setting dust haze, rover speed, and the expedition's end.
 export class Storm {
   constructor(totalSeconds = 180) {
     this.total = totalSeconds;
@@ -17,7 +17,7 @@ export class Storm {
     return 'tenang';
   }
 
-  /** 0..1: seberapa tebal kabut debu di layar. */
+  /** 0..1: how thick the dust haze is on screen. */
   get dust() {
     if (this.left <= 0) return 0.8;
     if (this.left <= 10) return 0.55;
@@ -25,7 +25,7 @@ export class Storm {
     return 0.08;
   }
 
-  /** Pengali kecepatan rover. */
+  /** Rover speed multiplier. */
   get speedFactor() {
     if (this.left <= 10) return 0.6;
     if (this.left <= 30) return 0.8;
@@ -39,9 +39,9 @@ export class Storm {
   }
 
   get label() {
-    if (this.left <= 0) return 'BADAI TIBA';
-    if (this.left <= 10) return 'BADAI DI ATAS KEPALA';
-    if (this.left <= 30) return 'BADAI MENDEKAT';
-    return 'BADAI DALAM';
+    if (this.left <= 0) return 'STORM HITS';
+    if (this.left <= 10) return 'STORM OVERHEAD';
+    if (this.left <= 30) return 'STORM APPROACHING';
+    return 'STORM IN';
   }
 }

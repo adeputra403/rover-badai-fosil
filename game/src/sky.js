@@ -1,5 +1,5 @@
-// Langit planet: gradien senja, bintang dua lapis parallax, planet
-// bercincin, dan siluet pegunungan jauh. Digambar sebelum medan.
+// Planet sky: dusk gradient, two parallax star layers, ringed
+// planet, and distant mountain silhouettes. Drawn before the terrain.
 import { makeRng } from './rng.js';
 
 export class Sky {
@@ -17,7 +17,7 @@ export class Sky {
   }
 
   draw(ctx, camX, viewW, viewH, t) {
-    // Langit senja ungu-oranye.
+    // Purple-orange dusk sky.
     const sky = ctx.createLinearGradient(0, 0, 0, viewH);
     sky.addColorStop(0, '#0b1026');
     sky.addColorStop(0.45, '#2a1a4a');
@@ -26,7 +26,7 @@ export class Sky {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Bintang (parallax lambat, berkelip halus).
+    // Stars (slow parallax, gentle twinkle).
     for (const layer of [this.starsFar, this.starsNear]) {
       const par = layer === this.starsFar ? 0.12 : 0.25;
       for (const s of layer) {
@@ -42,7 +42,7 @@ export class Sky {
     }
     ctx.globalAlpha = 1;
 
-    // Planet bercincin di langit (parallax sangat lambat).
+    // Ringed planet in the sky (very slow parallax).
     const px = 980 - camX * 0.05;
     const py = 150;
     if (px > -160 && px < viewW + 160) {
@@ -74,7 +74,7 @@ export class Sky {
       ctx.fill();
     }
 
-    // Pegunungan jauh (parallax sedang).
+    // Distant mountains (medium parallax).
     ctx.beginPath();
     ctx.moveTo(0, 560);
     for (let sx = 0; sx <= viewW + 40; sx += 40) {

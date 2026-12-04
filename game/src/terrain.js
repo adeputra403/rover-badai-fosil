@@ -1,6 +1,6 @@
-// Medan planet: tinggi permukaan prosedural + dekor (batu, kawah, kristal).
-// Satu-satunya sumber kebenaran tinggi tanah adalah heightAt(x); rover,
-// fosil, dan lander semuanya berdiri di atasnya.
+// Planet terrain: procedural surface height + decor (rocks, craters, crystals).
+// The only source of truth for ground height is heightAt(x); the rover,
+// fossils, and lander all stand on it.
 import { makeRng } from './rng.js';
 
 export class Terrain {
@@ -37,7 +37,7 @@ export class Terrain {
   }
 
   draw(ctx, camX, viewW, viewH) {
-    // Tanah: isi dari garis permukaan sampai bawah layar.
+    // Ground: fill from the surface line to the bottom of the screen.
     ctx.beginPath();
     ctx.moveTo(-4, viewH + 4);
     for (let sx = -4; sx <= viewW + 16; sx += 16) {
@@ -51,7 +51,7 @@ export class Terrain {
     ground.addColorStop(1, '#3a241c');
     ctx.fillStyle = ground;
     ctx.fill();
-    // Garis permukaan terang.
+    // Bright surface line.
     ctx.beginPath();
     for (let sx = -4; sx <= viewW + 16; sx += 16) {
       const y = this.heightAt(sx + camX);
@@ -62,7 +62,7 @@ export class Terrain {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Dekor yang terlihat di layar.
+    // Decor visible on screen.
     for (const c of this.craters) {
       const sx = c.x - camX;
       if (sx < -60 || sx > viewW + 60) continue;

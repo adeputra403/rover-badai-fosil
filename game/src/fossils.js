@@ -1,11 +1,11 @@
-// Fosil: 12 temuan tersembunyi di bawah permukaan. Tidak terlihat sampai
-// dipindai; setelah terungkap, rover mengumpulkannya dengan melintas di atasnya.
+// Fossils: 12 finds hidden below the surface. Invisible until
+// scanned; once revealed, the rover collects them by driving over them.
 import { makeRng } from './rng.js';
 
 export const FOSSIL_TYPES = [
-  { name: 'Cakar Kriel', value: 80, color: '#ffd166' },
-  { name: 'Tulang Sayap Vex', value: 150, color: '#7ee0ff' },
-  { name: 'Tengkorak Purba', value: 300, color: '#ff8fa3' },
+  { name: 'Kriel Claw', value: 80, color: '#ffd166' },
+  { name: 'Vex Wing Bone', value: 150, color: '#7ee0ff' },
+  { name: 'Ancient Skull', value: 300, color: '#ff8fa3' },
 ];
 
 export class FossilField {
@@ -40,7 +40,7 @@ export class FossilField {
     return this.fossils.filter((f) => f.collected).length;
   }
 
-  /** Fosil yang belum terungkap dalam radius dari (x, y). */
+  /** Unrevealed fossils within radius of (x, y). */
   unrevealedWithin(x, y, radius) {
     return this.fossils.filter((f) => {
       if (f.revealed || f.collected) return false;
@@ -49,7 +49,7 @@ export class FossilField {
     });
   }
 
-  /** Fosil terungkap yang bisa dikumpulkan rover di posisi x. */
+  /** Revealed fossils the rover can collect at position x. */
   collectibleAt(x) {
     return this.fossils.find((f) => f.revealed && !f.collected && Math.abs(f.x - x) <= 46) ?? null;
   }
@@ -62,21 +62,21 @@ export class FossilField {
       const surfaceY = this.terrain.heightAt(f.x);
       const sy = surfaceY + f.depth;
       const glow = 0.65 + 0.35 * Math.sin(t * 3 + f.x);
-      // Suar cahaya ke langit: fosil terungkap terlihat dari jauh.
+      // Light beacon to the sky: a revealed fossil is visible from far away.
       const beamUp = ctx.createLinearGradient(0, surfaceY - 130, 0, surfaceY);
       beamUp.addColorStop(0, 'rgba(255,255,255,0)');
       beamUp.addColorStop(1, f.type.color);
       ctx.globalAlpha = glow * 0.55;
       ctx.fillStyle = beamUp;
       ctx.fillRect(sx - 9, surfaceY - 130, 18, 130);
-      // Cincin denyut di permukaan.
+      // Pulsing ring on the surface.
       ctx.globalAlpha = glow * 0.9;
       ctx.strokeStyle = f.type.color;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(sx, surfaceY + 2, 26 + 6 * Math.sin(t * 3 + f.x), 7, 0, 0, Math.PI * 2);
       ctx.stroke();
-      // Penanda melayang di atas permukaan.
+      // Marker floating above the surface.
       const bob = Math.sin(t * 2.5 + f.x) * 4;
       ctx.save();
       ctx.translate(sx, surfaceY - 52 + bob);
@@ -87,14 +87,14 @@ export class FossilField {
       ctx.fillRect(-8, -8, 16, 16);
       ctx.restore();
       ctx.shadowBlur = 0;
-      // Sinar ke permukaan dari bawah tanah.
+      // Beam to the surface from underground.
       const beam = ctx.createLinearGradient(0, sy - f.depth - 6, 0, sy + 10);
       beam.addColorStop(0, 'rgba(255,255,255,0)');
       beam.addColorStop(1, f.type.color);
       ctx.globalAlpha = glow * 0.75;
       ctx.fillStyle = beam;
       ctx.fillRect(sx - 8, sy - f.depth - 6, 16, f.depth + 16);
-      // Bentuk tulang: garis + tiga ruas, inti putih.
+      // Bone shape: a line + three knuckles, white core.
       ctx.globalAlpha = 1;
       ctx.shadowColor = f.type.color;
       ctx.shadowBlur = 12;

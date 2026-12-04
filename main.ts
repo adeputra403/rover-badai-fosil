@@ -1,17 +1,17 @@
-// Rover Badai Fosil — entrypoint make.fun (Node 22, standard library only).
-// Menyerahkan game: menyalin game/ dan screenshots/ dari sebelah file ini
-// ke /output lalu menulis /output/dossier.json dengan library dossier
-// make.fun yang divendor. Di luar grader, MAKEFUN_OUTPUT_DIR menggantikan
+// Fossil Storm Rover — make.fun entrypoint (Node 22, standard library only).
+// Submits the game: copies game/ and screenshots/ from beside this file
+// to /output, then writes /output/dossier.json with the vendored make.fun
+// dossier library. Outside the grader, MAKEFUN_OUTPUT_DIR replaces
 // /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 //
-// Game: kemudikan rover di permukaan planet asing, scan bawah tanah untuk
-// mengungkap fosil, kumpulkan, lalu simpan di lander sebelum badai tiba.
+// Game: drive a rover across an alien planet's surface, scan underground to
+// reveal fossils, collect them, then bank them at the lander before the storm hits.
 //
-// Screenshot entri (screenshots/, pertama menurut nama adalah cover):
-//   1-judul.jpg layar judul, 2-main.jpg bermain, 3-scan.jpg pulsa scan,
-//   4-akhir.jpg layar akhir. Semuanya dirender dari kode game sendiri
-//   lewat shots.json (?shot=...&seed=1).
+// Entry screenshots (screenshots/, first by name is the cover):
+//   1-judul.jpg title screen, 2-main.jpg gameplay, 3-scan.jpg scan pulse,
+//   4-akhir.jpg end screen. All rendered from the game code itself
+//   via shots.json (?shot=...&seed=1).
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';

@@ -1,6 +1,6 @@
-// Rover: fisika sederhana di atas medan — akselerasi, gesekan, gravitasi
-// sepanjang lereng (menanjak melambat, menurun melaju), dan gambar rover
-// (badan, roda berputar, kerucut lampu depan, antena).
+// Rover: simple physics on the terrain — acceleration, friction, gravity
+// along slopes (slower uphill, faster downhill), and the rover drawing
+// (body, spinning wheels, headlight cone, antenna).
 export class Rover {
   constructor(x, y) {
     this.x = x;
@@ -23,12 +23,12 @@ export class Rover {
       this.dir = 1;
     }
     if (!input.left && !input.right) {
-      // Gesekan: berhenti dalam ~0,5 detik.
+      // Friction: stops within ~0.5 s.
       const stop = 1400 * dt;
       if (Math.abs(this.vx) <= stop) this.vx = 0;
       else this.vx -= Math.sign(this.vx) * stop;
     }
-    // Gravitasi sepanjang lereng.
+    // Gravity along the slope.
     const slope = terrain.slopeAt(this.x);
     this.vx -= slope * 520 * dt;
     this.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.vx));
@@ -42,7 +42,7 @@ export class Rover {
     const sy = this.y;
     ctx.save();
     ctx.translate(sx, sy);
-    // Kerucut lampu depan.
+    // Headlight cone.
     if (headlightOn) {
       const beam = ctx.createLinearGradient(0, -14, this.dir * 190, -30);
       beam.addColorStop(0, 'rgba(255,240,180,0.34)');
@@ -55,7 +55,7 @@ export class Rover {
       ctx.closePath();
       ctx.fill();
     }
-    // Badan.
+    // Body.
     ctx.fillStyle = '#d8d3c8';
     ctx.beginPath();
     ctx.roundRect(-30, -34, 60, 22, 7);
@@ -64,7 +64,7 @@ export class Rover {
     ctx.beginPath();
     ctx.roundRect(-30, -18, 60, 8, 3);
     ctx.fill();
-    // Kabin + kaca.
+    // Cabin + glass.
     ctx.fillStyle = '#e8e2d2';
     ctx.beginPath();
     ctx.roundRect(-12, -48, 26, 18, 8);
@@ -73,7 +73,7 @@ export class Rover {
     ctx.beginPath();
     ctx.roundRect(-8, -45, 18, 12, 5);
     ctx.fill();
-    // Antena + lampu berkedip.
+    // Antenna + blinking light.
     ctx.strokeStyle = '#8a8578';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -84,7 +84,7 @@ export class Rover {
     ctx.beginPath();
     ctx.arc(24, -54, 3.5, 0, Math.PI * 2);
     ctx.fill();
-    // Roda (3, berputar).
+    // Wheels (3, spinning).
     for (const wx of [-20, 0, 20]) {
       ctx.fillStyle = '#2b2b30';
       ctx.beginPath();

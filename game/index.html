@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rover Badai Fosil — Ekspedisi Planet Kriel</title>
+<title>Fossil Storm Rover — Expedition on Planet Kriel</title>
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; }
@@ -56,17 +56,17 @@
   <canvas id="game" width="1280" height="800"></canvas>
   <div id="hud">
     <div id="hud-top">
-      <div class="hud-box"><span class="hud-label">BADAI</span><span id="hud-timer">03:00</span><span id="hud-phase">BADAI DALAM</span></div>
-      <div class="hud-box"><span class="hud-label">FOSIL</span><span id="hud-fossil">🦴 0 bank · 0 bawa · target 800</span></div>
-      <div class="hud-box"><span class="hud-label">ENERGI SCAN</span><div id="hud-energy-bar"><div id="hud-energy-fill"></div></div><span id="hud-energy-num">100%</span></div>
-      <div class="hud-box"><span class="hud-label">SKOR</span><span id="hud-score">0 poin</span></div>
+      <div class="hud-box"><span class="hud-label">STORM</span><span id="hud-timer">03:00</span><span id="hud-phase">STORM IN</span></div>
+      <div class="hud-box"><span class="hud-label">FOSSILS</span><span id="hud-fossil">🦴 0 banked · 0 carried · target 900</span></div>
+      <div class="hud-box"><span class="hud-label">SCAN ENERGY</span><div id="hud-energy-bar"><div id="hud-energy-fill"></div></div><span id="hud-energy-num">100%</span></div>
+      <div class="hud-box"><span class="hud-label">SCORE</span><span id="hud-score">0 pts</span></div>
     </div>
     <div id="hud-log"></div>
     <div id="hud-controls">
-      <div id="hud-hint">A/D atau ←/→ mengemudi · Spasi scan · Kembali ke lander untuk menyimpan fosil</div>
+      <div id="hud-hint">A/D or ←/→ to drive · Space to scan · Return to the lander to bank fossils</div>
       <div id="hud-buttons">
-        <button id="tombol-kiri" aria-label="Mundur">◀</button>
-        <button id="tombol-kanan" aria-label="Maju">▶</button>
+        <button id="tombol-kiri" aria-label="Reverse">◀</button>
+        <button id="tombol-kanan" aria-label="Forward">▶</button>
         <button id="tombol-scan" class="ready">SCAN</button>
       </div>
     </div>
@@ -74,27 +74,27 @@
 
   <div id="layar-judul" class="overlay">
     <div class="panel">
-      <h1>ROVER <span class="accent">BADAI FOSIL</span></h1>
-      <p>Ekspedisi di planet Kriel. Cari fosil kehidupan purba di bawah permukaan — sebelum badai debu menelanmu.</p>
+      <h1>FOSSIL <span class="accent">STORM ROVER</span></h1>
+      <p>An expedition on planet Kriel. Hunt for ancient life fossils beneath the surface — before the dust storm swallows you.</p>
       <div class="rules">
-        🚀 <b>Mengemudi:</b> A/D atau ←/→ &nbsp;·&nbsp; 📡 <b>Scan:</b> Spasi (25 energi)<br>
-        🦴 <b>Kumpulkan</b> fosil terungkap dengan melintas di atasnya<br>
-        🛬 <b>Simpan</b> fosil di lander — yang belum disimpan hilang saat badai tiba<br>
-        ⏱ <b>Badai tiba dalam 3 menit.</b> Target: simpan fosil senilai 900 poin.
+        🚀 <b>Drive:</b> A/D or ←/→ &nbsp;·&nbsp; 📡 <b>Scan:</b> Space (25 energy)<br>
+        🦴 <b>Collect</b> revealed fossils by driving over them<br>
+        🛬 <b>Bank</b> fossils at the lander — unbanked fossils are lost when the storm hits<br>
+        ⏱ <b>The storm arrives in 3 minutes.</b> Goal: bank fossils worth 900 pts.
       </div>
-      <button id="tombol-mulai" class="big-btn">MULAI EKSPEDISI</button>
-      <p class="small">Game browser offline · tanpa akun · tanpa jaringan</p>
+      <button id="tombol-mulai" class="big-btn">START EXPEDITION</button>
+      <p class="small">Offline browser game · no account · no network</p>
     </div>
   </div>
 
   <div id="layar-akhir" class="overlay" hidden>
     <div class="panel">
-      <h1 id="akhir-judul">EKSPEDISI BERHASIL</h1>
+      <h1 id="akhir-judul">EXPEDITION SUCCESSFUL</h1>
       <p id="akhir-sub"></p>
       <div id="akhir-rincian"></div>
       <div id="akhir-log"></div>
-      <button id="tombol-ulang" class="big-btn">MAIN LAGI</button>
-      <p class="small">Ekspedisi berikutnya: peta baru, fosil baru.</p>
+      <button id="tombol-ulang" class="big-btn">PLAY AGAIN</button>
+      <p class="small">Next expedition: new map, new fossils.</p>
     </div>
   </div>
 </div>

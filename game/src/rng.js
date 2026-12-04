@@ -1,5 +1,5 @@
-// RNG ber-seed (mulberry32): dunia yang sama untuk seed yang sama,
-// supaya screenshot deterministik dan QA bisa mengulang adegan yang sama.
+// Seeded RNG (mulberry32): the same world for the same seed,
+// so screenshots are deterministic and QA can replay the same scenes.
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return function next() {

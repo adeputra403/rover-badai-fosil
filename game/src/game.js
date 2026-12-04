@@ -1,5 +1,5 @@
-// Rover Badai Fosil — orkestrasi: state (judul/main/akhir), loop,
-// kamera, lander, partikel, dinding badai, dan preset screenshot.
+// Fossil Storm Rover — orchestration: state (title/play/end), loop,
+// camera, lander, particles, storm wall, and screenshot presets.
 import { Terrain } from './terrain.js';
 import { Sky } from './sky.js';
 import { FossilField } from './fossils.js';
@@ -44,7 +44,7 @@ export class Game {
     this.rng = makeRng(seed ^ 0x1234abcd);
   }
 
-  /** Mulai ekspedisi dari layar judul. */
+  /** Start an expedition from the title screen. */
   start() {
     this.buildWorld(this.seed);
     this.bankedValue = 0;
@@ -53,8 +53,8 @@ export class Game {
     this.particles = [];
     this.state = 'play';
     this.hud.clearLog();
-    this.hud.log('Ekspedisi dimulai — cari fosil sebelum badai tiba.', 'info');
-    this.hud.log('Tekan SPASI untuk scan. Simpan fosil di lander.', 'info');
+    this.hud.log('Expedition started — find fossils before the storm hits.', 'info');
+    this.hud.log('Press SPACE to scan. Bank fossils at the lander.', 'info');
     document.getElementById('layar-judul').hidden = true;
     document.getElementById('layar-akhir').hidden = true;
   }
@@ -67,7 +67,7 @@ export class Game {
   scan() {
     if (this.state !== 'play') return;
     if (!this.scanner.fire(this.rover.x, this.rover.y - 30)) return;
-    this.hud.log('Scan ditembakkan — memindai bawah tanah…', 'info');
+    this.hud.log('Scan fired — probing underground…', 'info');
   }
 
   update(dt) {
@@ -75,17 +75,17 @@ export class Game {
     if (this.state !== 'play') return;
     const nearLander = Math.abs(this.rover.x - LANDER_X) <= 200;
     this.scanner.update(dt, nearLander);
-    // Pulsa mengungkap fosil selagi cincinnya melewati mereka.
+    // The pulse reveals fossils as its ring passes over them.
     if (this.scanner.pulse) {
       const p = this.scanner.pulse;
       const r = this.scanner.radius;
       for (const f of this.field.unrevealedWithin(p.x, p.y, r)) {
         f.revealed = true;
-        this.hud.log(`Sinyal fosil terdeteksi di sektor ${Math.round(f.x / 100) * 100}!`, 'find');
+        this.hud.log(`Fossil signal detected in sector ${Math.round(f.x / 100) * 100}!`, 'find');
       }
     }
     this.rover.update(dt, this.input, this.terrain, this.storm.speedFactor, WORLD_WIDTH - 60);
-    // Debu dari roda saat bergerak.
+    // Dust from the wheels while moving.
     if (Math.abs(this.rover.vx) > 40) {
       this.rover.dustTimer -= dt;
       if (this.rover.dustTimer <= 0) {
@@ -93,27 +93,27 @@ export class Game {
         this.spawnDust(this.rover.x - this.rover.dir * 24, this.rover.y + 2);
       }
     }
-    // Kumpulkan fosil terungkap yang dilintasi.
+    // Collect revealed fossils that are driven over.
     const found = this.field.collectibleAt(this.rover.x);
     if (found) {
       found.collected = true;
       this.carried.push(found);
-      this.hud.log(`Fosil ${found.type.name} ditemukan! (+${found.type.value} poin, bawa ke lander)`, 'find');
+      this.hud.log(`Fossil ${found.type.name} found! (+${found.type.value} pts, carry it to the lander)`, 'find');
       this.burst(found.x, this.terrain.heightAt(found.x) + found.depth, found.type.color);
     }
-    // Simpan di lander.
+    // Bank at the lander.
     if (this.carried.length > 0 && Math.abs(this.rover.x - LANDER_X) <= 110) {
       const value = this.carried.reduce((s, f) => s + f.type.value, 0);
       this.bankedValue += value;
       this.bankedCount += this.carried.length;
-      this.hud.log(`Fosil disimpan di lander: +${value} poin (${this.carried.length} fosil).`, 'bank');
+      this.hud.log(`Fossils banked at the lander: +${value} pts (${this.carried.length} fossil${this.carried.length > 1 ? 's' : ''}).`, 'bank');
       this.carried = [];
     }
     this.storm.update(dt);
-    // Kamera mengikuti rover.
+    // Camera follows the rover.
     const targetCam = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, this.rover.x - 430));
     this.camX += (targetCam - this.camX) * Math.min(1, dt * 6);
-    // Partikel.
+    // Particles.
     for (const p of this.particles) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -135,23 +135,23 @@ export class Game {
     this.endReason = reason;
     const ok = this.bankedValue >= TARGET_SCORE;
     const rank =
-      this.bankedValue >= 1200 ? 'Legenda Planet'
-      : this.bankedValue >= 800 ? 'Penjelajah Ulung'
-      : this.bankedValue >= 400 ? 'Peneliti Muda'
-      : 'Magang Lapangan';
-    document.getElementById('akhir-judul').textContent = ok ? 'EKSPEDISI BERHASIL' : 'BADAI MENELAN ROVER';
+      this.bankedValue >= 1200 ? 'Planet Legend'
+      : this.bankedValue >= 800 ? 'Master Explorer'
+      : this.bankedValue >= 400 ? 'Junior Researcher'
+      : 'Field Intern';
+    document.getElementById('akhir-judul').textContent = ok ? 'EXPEDITION SUCCESSFUL' : 'THE STORM SWALLOWED THE ROVER';
     document.getElementById('akhir-sub').textContent = ok
-      ? `Fosil senilai ${this.bankedValue} poin tersimpan sebelum badai tiba.`
-      : `Badai tiba sebelum target ${TARGET_SCORE} poin tercapai. Fosil yang belum disimpan hilang ditelan debu.`;
+      ? `Fossils worth ${this.bankedValue} pts banked before the storm hit.`
+      : `The storm arrived before the ${TARGET_SCORE} pts target was reached. Unbanked fossils were lost to the dust.`;
     document.getElementById('akhir-rincian').innerHTML =
-      `<div><span>Fosil disimpan</span><b>${this.bankedCount} fosil</b></div>` +
-      `<div><span>Nilai fosil</span><b>${this.bankedValue} poin</b></div>` +
-      `<div><span>Target ekspedisi</span><b>${TARGET_SCORE} poin</b></div>` +
-      `<div><span>Peringkat</span><b>${rank}</b></div>`;
+      `<div><span>Fossils banked</span><b>${this.bankedCount} fossil${this.bankedCount === 1 ? '' : 's'}</b></div>` +
+      `<div><span>Fossil value</span><b>${this.bankedValue} pts</b></div>` +
+      `<div><span>Expedition target</span><b>${TARGET_SCORE} pts</b></div>` +
+      `<div><span>Rank</span><b>${rank}</b></div>`;
     document.getElementById('akhir-log').innerHTML =
       this.bankedCount > 0
-        ? `<div class="log-line bank">🧬 ${this.bankedCount} fosil berhasil dibawa pulang ke stasiun.</div>`
-        : '<div class="log-line">Tidak ada fosil yang sempat disimpan.</div>';
+        ? `<div class="log-line bank">🧬 ${this.bankedCount} fossil${this.bankedCount === 1 ? '' : 's'} brought home to the station.</div>`
+        : '<div class="log-line">No fossils were banked in time.</div>';
     document.getElementById('layar-akhir').hidden = false;
   }
 
@@ -179,7 +179,7 @@ export class Game {
     const gy = this.terrain.heightAt(LANDER_X);
     ctx.save();
     ctx.translate(sx, gy);
-    // Kaki.
+    // Legs.
     ctx.strokeStyle = '#9a938a';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -188,7 +188,7 @@ export class Game {
     ctx.moveTo(34, -6);
     ctx.lineTo(48, 0);
     ctx.stroke();
-    // Badan.
+    // Body.
     ctx.fillStyle = '#e8e2d2';
     ctx.beginPath();
     ctx.roundRect(-40, -58, 80, 54, 8);
@@ -203,7 +203,7 @@ export class Game {
     ctx.beginPath();
     ctx.roundRect(-20, -43, 40, 14, 4);
     ctx.fill();
-    // Antena parabola.
+    // Dish antenna.
     ctx.strokeStyle = '#9a938a';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -214,7 +214,7 @@ export class Game {
     ctx.beginPath();
     ctx.arc(0, -88, 12, Math.PI, 0);
     ctx.fill();
-    // Lampu suar.
+    // Beacon light.
     ctx.fillStyle = Math.sin(this.t * 4) > 0 ? '#ffd166' : '#8a6a20';
     ctx.beginPath();
     ctx.arc(0, -96, 4, 0, Math.PI * 2);
@@ -246,7 +246,7 @@ export class Game {
     grad.addColorStop(1, `rgba(40,18,12,${alpha})`);
     ctx.fillStyle = grad;
     ctx.fillRect(wallX, 0, VIEW_W - wallX, VIEW_H);
-    // Kilat sesekali saat badai tiba.
+    // Occasional lightning as the storm arrives.
     if ((this.storm.phase === 'tiba' || this.storm.phase === 'hit') && Math.random() < 0.03) {
       ctx.strokeStyle = 'rgba(255,240,180,0.9)';
       ctx.lineWidth = 2;
@@ -272,7 +272,7 @@ export class Game {
     this.field.draw(ctx, camX, VIEW_W, this.t);
     this.scanner.draw(ctx, camX);
     this.rover.draw(ctx, camX, this.t, true);
-    // Partikel.
+    // Particles.
     for (const p of this.particles) {
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
@@ -282,7 +282,7 @@ export class Game {
     }
     ctx.globalAlpha = 1;
     this.drawStormWall(ctx);
-    // Kabut debu global.
+    // Global dust haze.
     const dust = this.state === 'play' ? this.storm.dust : 0.06;
     if (dust > 0.01) {
       ctx.fillStyle = `rgba(190,140,90,${dust * 0.5})`;
@@ -296,7 +296,7 @@ export class Game {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 
-  /** Preset deterministik untuk screenshot (?shot=...). */
+  /** Deterministic presets for screenshots (?shot=...). */
   applyShot(name) {
     if (name === 'start') {
       this.state = 'title';
@@ -317,8 +317,8 @@ export class Game {
           revealed += 1;
         }
       }
-      this.hud.log('Fosil Tulang Sayap Vex ditemukan! (+150 poin, bawa ke lander)', 'find');
-      this.hud.log('Sinyal fosil terdeteksi di sektor 1700!', 'find');
+      this.hud.log('Vex Wing Bone fossil found! (+150 pts, carry it to the lander)', 'find');
+      this.hud.log('Fossil signal detected in sector 1700!', 'find');
       this.camX = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, this.rover.x - 430));
       this.hud.setTimer(this.storm.mmss, false);
       this.hud.setFossils(0, 1, TARGET_SCORE);
@@ -340,8 +340,8 @@ export class Game {
           revealed += 1;
         }
       }
-      this.hud.log('Sinyal fosil terdeteksi di sektor 2400!', 'find');
-      this.hud.log('Scan ditembakkan — memindai bawah tanah…', 'info');
+      this.hud.log('Fossil signal detected in sector 2400!', 'find');
+      this.hud.log('Scan fired — probing underground…', 'info');
       this.camX = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, this.rover.x - 430));
       this.hud.setTimer(this.storm.mmss, false);
       this.hud.setFossils(0, 0, TARGET_SCORE);

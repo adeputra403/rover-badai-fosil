@@ -1,5 +1,5 @@
-// Bootstrap: baca ?shot= & ?seed=, hubungkan input keyboard + tombol
-// layar, lalu jalankan loop game. window.__roverGame adalah hook QA.
+// Bootstrap: read ?shot= & ?seed=, wire keyboard + on-screen button
+// input, then run the game loop. window.__roverGame is the QA hook.
 import { Game } from './game.js';
 
 const params = new URLSearchParams(location.search);

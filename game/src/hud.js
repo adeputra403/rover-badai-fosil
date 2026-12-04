@@ -1,5 +1,5 @@
-// HUD: semua angka yang harus terbaca di screenshot — timer badai,
-// fosil, energi, skor, dan log penemuan. Elemen DOM di index.html.
+// HUD: every number that must read in a screenshot — storm timer,
+// fossils, energy, score, and discovery log. DOM elements in index.html.
 export class Hud {
   constructor() {
     const $ = (id) => document.getElementById(id);
@@ -17,12 +17,12 @@ export class Hud {
   setTimer(text, urgent) {
     this.timer.textContent = text;
     this.timer.classList.toggle('urgent', urgent);
-    this.phase.textContent = urgent ? 'BADAI MENDEKAT' : 'BADAI DALAM';
+    this.phase.textContent = urgent ? 'STORM APPROACHING' : 'STORM IN';
     this.phase.classList.toggle('urgent', urgent);
   }
 
   setFossils(banked, carried, targetValue) {
-    this.fossil.textContent = `🦴 ${banked} bank · ${carried} bawa · target ${targetValue}`;
+    this.fossil.textContent = `🦴 ${banked} banked · ${carried} carried · target ${targetValue}`;
   }
 
   setEnergy(value, max) {
@@ -33,7 +33,7 @@ export class Hud {
   }
 
   setScore(value) {
-    this.score.textContent = `${value} poin`;
+    this.score.textContent = `${value} pts`;
   }
 
   setScanReady(ready) {
