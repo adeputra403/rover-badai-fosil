@@ -139,11 +139,14 @@ export class Game {
       this.carried = [];
     }
     this.storm.update(dt);
-    // Camera follows the rover.
-    const [tpx, tpy] = this.roverScreen();
-    const k = Math.min(1, dt * 6);
-    this.cam.px += (tpx - this.cam.px) * k;
-    this.cam.py += (tpy - this.cam.py) * k;
+    // Camera follows the rover — except for staged screenshots, whose
+    // framing is fixed by applyShot.
+    if (!this._shotCam) {
+      const [tpx, tpy] = this.roverScreen();
+      const k = Math.min(1, dt * 6);
+      this.cam.px += (tpx - this.cam.px) * k;
+      this.cam.py += (tpy - this.cam.py) * k;
+    }
     // Particles.
     for (const p of this.particles) {
       p.x += p.vx * dt;
@@ -366,8 +369,27 @@ export class Game {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 
+  /** Screen position of a fossil with a given camera. */
+  fossilScreen(f, cam) {
+    const h = this.terrain.heightAt(f.x, f.z);
+    return project(f.x, f.z, h, cam);
+  }
+
+  /** Screen spot where a fossil beacon is fully visible: below the HUD
+   *  pills (its ~175px beam must clear them) and clear of the log box
+   *  (bottom-left) and the D-pad / SCAN button (bottom-right). */
+  inShotSafeZone(sx, sy) {
+    if (sx < 80 || sx > 1200 || sy < 260 || sy > 540) return false;
+    if (sx < 500 && sy > 500) return false; // log box
+    return true;
+  }
+
   /** Deterministic presets for screenshots (?shot=...). */
   applyShot(name) {
+    // Staged shots use a fixed camera: the per-frame camera lerp in
+    // update() is disabled for them (see update()), so the framing
+    // applyShot computes is exactly what the screenshot captures.
+    this._shotCam = true;
     if (name === 'start') {
       this.state = 'title';
       this.titleCamera();
@@ -377,22 +399,42 @@ export class Game {
     if (name === 'play') {
       this.storm.left = 132;
       this.scanner.energy = 70;
-      // Stage the rover at the midpoint of the two nearest fossils so
-      // both are in frame; reveal both, carry the nearer one.
-      const sorted = [...this.field.fossils].sort((a, b) =>
-        Math.hypot(a.x - 1500, a.z - 1200) - Math.hypot(b.x - 1500, b.z - 1200));
-      const [f1, f2] = sorted;
-      this.rover.x = (f1.x + f2.x) / 2;
-      this.rover.z = (f1.z + f2.z) / 2;
-      this.rover.y = this.terrain.heightAt(this.rover.x, this.rover.z) - 14;
-      f1.revealed = true;
-      f2.revealed = true;
-      const nearest = Math.hypot(f1.x - this.rover.x, f1.z - this.rover.z) <= Math.hypot(f2.x - this.rover.x, f2.z - this.rover.z) ? f1 : f2;
-      nearest.collected = true;
-      this.carried = [nearest];
-      this.hud.log(`Fossil ${nearest.type.name} found! (+${nearest.type.value} pts, carry it to the lander)`, 'find');
-      this.hud.log(`Fossil signal detected in sector ${Math.round(nearest.x / 100) * 100}!`, 'find');
+      // Stage one revealed fossil at a fixed safe screen spot (880, 300):
+      // below the HUD pills (its beam clears them) and clear of the log
+      // box and the D-pad. A second fossil is revealed only if it also
+      // lands in the safe zone; the carried fossil is a third one, so it
+      // stays invisible either way.
+      const byDist = (ax, az) => [...this.field.fossils].sort((a, b) =>
+        Math.hypot(a.x - ax, a.z - az) - Math.hypot(b.x - ax, b.z - az));
+      const [fA, fB, fC] = byDist(1500, 1200);
+      fA.revealed = true;
+      fB.collected = true;
+      this.carried = [fB];
+      this.hud.log(`Fossil ${fB.type.name} found! (+${fB.type.value} pts, carry it to the lander)`, 'find');
+      this.hud.log(`Fossil signal detected in sector ${Math.round(fB.x / 100) * 100}!`, 'find');
+      // Place the rover so fA projects to (880, 300). Two correction
+      // passes: the height term makes the closed form slightly off.
+      const target = [880, 300];
+      for (let i = 0; i < 2; i += 1) {
+        const hA = this.terrain.heightAt(fA.x, fA.z);
+        const hR = this.terrain.heightAt(this.rover.x, this.rover.z);
+        const dx = fA.x - this.rover.x;
+        const dz = fA.z - this.rover.z;
+        const cur = [
+          (dx - dz) * ISO_COS * ZOOM + CENTER_X,
+          (dx + dz) * ISO_SIN * ZOOM - (hA - (hR - 14)) * ZOOM + CENTER_Y,
+        ];
+        const ex = (target[0] - cur[0]) / (ISO_COS * ZOOM);
+        const ey = (target[1] - cur[1]) / (ISO_SIN * ZOOM);
+        this.rover.x -= (ex + ey) / 2;
+        this.rover.z -= (ey - ex) / 2;
+        this.rover.x = Math.max(60, Math.min(WORLD_W - 60, this.rover.x));
+        this.rover.z = Math.max(60, Math.min(WORLD_D - 60, this.rover.z));
+        this.rover.y = this.terrain.heightAt(this.rover.x, this.rover.z) - 14;
+      }
       this.snapCamera();
+      const [cx, cy] = this.fossilScreen(fC, this.cam);
+      if (this.inShotSafeZone(cx, cy)) fC.revealed = true;
       this.hud.setTimer(this.storm.mmss, false);
       this.hud.setFossils(0, 1, TARGET_SCORE);
       this.hud.setEnergy(70, SCAN_MAX_ENERGY);
@@ -407,14 +449,26 @@ export class Game {
       this.scanner.fire(this.rover.x, this.rover.z);
       this.scanner.pulse.age = 0.35;
       this.scanner.energy = 55;
-      // Reveal the two nearest fossils so they are in frame with the pulse.
+      this.snapCamera();
+      // Reveal ONE fossil: the nearest one. Two cannot share the frame —
+      // the fossil grid puts the two nearest ~430px apart vertically on
+      // screen while the safe zone is only ~280px tall, so any pair
+      // needs opposite camera shifts and one beacon always ends up
+      // behind the HUD. The pulse is the star of this shot; one beacon
+      // next to it reads clearly.
       const sorted = [...this.field.fossils].sort((a, b) =>
         Math.hypot(a.x - this.rover.x, a.z - this.rover.z) - Math.hypot(b.x - this.rover.x, b.z - this.rover.z));
-      sorted[0].revealed = true;
-      sorted[1].revealed = true;
+      const [f1] = sorted;
+      f1.revealed = true;
+      // Nudge the camera so the beacon sits in the safe zone (exact:
+      // the staged-shot camera does not lerp, see _shotCam).
+      const [sx, sy] = this.fossilScreen(f1, this.cam);
+      if (sy < 260) this.cam.py -= (260 - sy) / ZOOM;
+      if (sy > 530) this.cam.py += (sy - 530) / ZOOM;
+      if (sx < 80) this.cam.px -= (80 - sx) / ZOOM;
+      if (sx > 1200) this.cam.px += (sx - 1200) / ZOOM;
       this.hud.log('Fossil signal detected in sector 1500!', 'find');
       this.hud.log('Scan fired — probing underground…', 'info');
-      this.snapCamera();
       this.hud.setTimer(this.storm.mmss, false);
       this.hud.setFossils(0, 0, TARGET_SCORE);
       this.hud.setEnergy(55, SCAN_MAX_ENERGY);

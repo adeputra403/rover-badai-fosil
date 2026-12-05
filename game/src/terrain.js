@@ -28,13 +28,16 @@ export class Terrain {
     this.rocks = [];
     this.craters = [];
     this.crystals = [];
-    for (let i = 0; i < 120; i += 1) {
+    // Denser decor than the first iso build (120): the mid-map gameplay
+    // frames looked almost empty. ~260 items so the rover is always
+    // surrounded by visible terrain features.
+    for (let i = 0; i < 260; i += 1) {
       const x = rng.range(80, width - 80);
       const z = rng.range(80, depth - 80);
       const kind = rng.next();
-      if (kind < 0.5) this.rocks.push({ x, z, r: rng.range(6, 20) });
-      else if (kind < 0.8) this.craters.push({ x, z, r: rng.range(16, 40) });
-      else this.crystals.push({ x, z, h: rng.range(12, 30), hue: rng.pick(['#7ee0ff', '#b78cff', '#ffd166']) });
+      if (kind < 0.45) this.rocks.push({ x, z, r: rng.range(10, 28) });
+      else if (kind < 0.75) this.craters.push({ x, z, r: rng.range(18, 48) });
+      else this.crystals.push({ x, z, h: rng.range(16, 42), hue: rng.pick(['#7ee0ff', '#b78cff', '#ffd166']) });
     }
     // Tiles, pre-sorted back to front (depth = x + z).
     this.tiles = [];
@@ -44,7 +47,11 @@ export class Terrain {
       for (let iz = 0; iz < nz; iz += 1) {
         const x0 = ix * TILE;
         const z0 = iz * TILE;
-        this.tiles.push({ x0, z0, d: x0 + z0 + TILE, shade: rng.range(-10, 10) });
+        // ~10% of tiles get a strong accent tint (dark basalt or pale
+        // sand) so the ground reads as varied terrain, not flat brown.
+        const accentRoll = rng.next();
+        const accent = accentRoll < 0.05 ? '#4a2c1e' : accentRoll < 0.10 ? '#c89a6a' : null;
+        this.tiles.push({ x0, z0, d: x0 + z0 + TILE, shade: rng.range(-18, 18), accent });
       }
     }
     this.tiles.sort((a, b) => a.d - b.d);
@@ -54,9 +61,9 @@ export class Terrain {
     const cx = Math.max(0, Math.min(this.width, x));
     const cz = Math.max(0, Math.min(this.depth, z));
     return (
-      64 * Math.sin(cx * 0.0016 + this.s1) * Math.cos(cz * 0.0011 + this.s4) +
-      30 * Math.sin((cx * 0.5 + cz) * 0.004 + this.s2) +
-      10 * Math.sin((cx - cz) * 0.008 + this.s3)
+      72 * Math.sin(cx * 0.0016 + this.s1) * Math.cos(cz * 0.0011 + this.s4) +
+      34 * Math.sin((cx * 0.5 + cz) * 0.004 + this.s2) +
+      12 * Math.sin((cx - cz) * 0.008 + this.s3)
     );
   }
 
@@ -82,8 +89,9 @@ export class Terrain {
       const h3 = this.heightAt(t.x0 + TILE, t.z0 + TILE);
       const h4 = this.heightAt(t.x0, t.z0 + TILE);
       const avg = (h1 + h2 + h3 + h4) / 4 + t.shade;
-      const tt = Math.max(0, Math.min(1, (avg + 104) / 208));
-      const fill = lerpColor('#5d3a28', '#b08254', tt);
+      const tt = Math.max(0, Math.min(1, (avg + 118) / 236));
+      let fill = lerpColor('#5d3a28', '#b08254', tt);
+      if (t.accent) fill = lerpColor(fill, t.accent, 0.55);
       const p1 = project(t.x0, t.z0, h1, cam);
       const p2 = project(t.x0 + TILE, t.z0, h2, cam);
       const p3 = project(t.x0 + TILE, t.z0 + TILE, h3, cam);
@@ -107,33 +115,41 @@ export class Terrain {
       const [sx, sy] = project(ref.x, ref.z, this.heightAt(ref.x, ref.z), cam);
       ctx.beginPath();
       ctx.ellipse(sx, sy + 2, ref.r * 1.225 * ZOOM, ref.r * 0.707 * ZOOM, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillStyle = 'rgba(0,0,0,0.48)';
       ctx.fill();
       ctx.beginPath();
       ctx.ellipse(sx, sy + 1, ref.r * 0.95 * ZOOM, ref.r * 0.55 * ZOOM, 0, Math.PI, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255,200,150,0.25)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,200,150,0.45)';
+      ctx.lineWidth = 2.5;
       ctx.stroke();
     } else if (kind === 'rock') {
       const [sx, sy] = project(ref.x, ref.z, this.heightAt(ref.x, ref.z), cam);
       ctx.beginPath();
       ctx.ellipse(sx, sy - ref.r * 0.35 * ZOOM, ref.r * 1.1 * ZOOM, ref.r * 0.62 * ZOOM, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#5d3a28';
+      ctx.fillStyle = '#412512';
       ctx.fill();
       ctx.beginPath();
       ctx.ellipse(sx - ref.r * 0.3 * ZOOM, sy - ref.r * 0.55 * ZOOM, ref.r * 0.55 * ZOOM, ref.r * 0.3 * ZOOM, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,190,140,0.18)';
+      ctx.fillStyle = 'rgba(255,190,140,0.35)';
       ctx.fill();
     } else if (kind === 'crystal') {
+      // Small glowing shard cluster (decor only — no beam/ring, unlike
+      // real fossils, so the two never read the same).
       const [sx, sy] = project(ref.x, ref.z, this.heightAt(ref.x, ref.z), cam);
-      ctx.beginPath();
-      ctx.moveTo(sx - 5 * ZOOM, sy);
-      ctx.lineTo(sx, sy - ref.h * ZOOM);
-      ctx.lineTo(sx + 5 * ZOOM, sy);
-      ctx.closePath();
+      ctx.save();
+      ctx.shadowColor = ref.hue;
+      ctx.shadowBlur = 10;
       ctx.fillStyle = ref.hue;
-      ctx.globalAlpha = 0.85;
-      ctx.fill();
+      ctx.globalAlpha = 0.9;
+      for (const [ox, hh, w] of [[-6, ref.h * 0.6, 4], [0, ref.h, 5.5], [6, ref.h * 0.45, 3.5]]) {
+        ctx.beginPath();
+        ctx.moveTo(sx + ox * ZOOM - w * ZOOM, sy);
+        ctx.lineTo(sx + ox * ZOOM, sy - hh * ZOOM);
+        ctx.lineTo(sx + ox * ZOOM + w * ZOOM, sy);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
       ctx.globalAlpha = 1;
     }
   }
