@@ -5,8 +5,15 @@
 // /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 //
-// Game: drive a rover across an alien planet's surface, scan underground to
-// reveal fossils, collect them, then bank them at the lander before the storm hits.
+// Game (isometric view): drive a rover across an alien planet's surface,
+// scan underground to reveal fossils, collect them, then bank them at the
+// lander before the storm hits. Rendered in 2D isometric projection:
+// a 2600x2600 heightfield of faceted tiles (ZOOM 1.35, camera centred on
+// the rover), the rover, lander, and fossils drawn as iso boxes and
+// glowing crystals, depth-sorted each frame; the storm closes in as a
+// dust wall from the map edge as the 180-second timer runs out.
+// Mechanics are unchanged from the earlier side-view build: same speeds,
+// scan radius/energy, fossil values, and 900-point bank target.
 //
 // Entry screenshots (screenshots/, first by name is the cover):
 //   1-judul.jpg title screen, 2-main.jpg gameplay, 3-scan.jpg scan pulse,

@@ -1,5 +1,5 @@
-// Fossil Storm Rover — orchestration: state (title/play/end), loop,
-// camera, lander, particles, storm wall, and screenshot presets.
+// Fossil Storm Rover — orchestration (isometric): state (title/play/end),
+// loop, camera, lander, particles, storm wall, and screenshot presets.
 import { Terrain } from './terrain.js';
 import { Sky } from './sky.js';
 import { FossilField } from './fossils.js';
@@ -8,10 +8,13 @@ import { Storm } from './storm.js';
 import { Rover } from './rover.js';
 import { Hud } from './hud.js';
 import { makeRng } from './rng.js';
+import { project, poly, ISO_COS, ISO_SIN, CENTER_X, CENTER_Y, ZOOM } from './iso.js';
 
-export const WORLD_WIDTH = 4200;
+export const WORLD_W = 2600;
+export const WORLD_D = 2600;
 export const TARGET_SCORE = 900;
-export const LANDER_X = 300;
+export const LANDER_X = 320;
+export const LANDER_Z = 320;
 const VIEW_W = 1280;
 const VIEW_H = 800;
 
@@ -20,11 +23,10 @@ export class Game {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.seed = seed;
-    this.input = { left: false, right: false };
+    this.input = { up: false, down: false, left: false, right: false };
     this.hud = new Hud();
     this.buildWorld(seed);
     this.state = 'title'; // title | play | end
-    this.camX = 0;
     this.t = 0;
     this.particles = [];
     this.bankedValue = 0;
@@ -32,16 +34,42 @@ export class Game {
     this.carried = [];
     this.endReason = '';
     this.frame = 0;
+    this.cam = { px: 0, py: 0 };
+    this.titleCamera();
   }
 
   buildWorld(seed) {
     this.sky = new Sky(seed);
-    this.terrain = new Terrain(seed, WORLD_WIDTH);
+    this.terrain = new Terrain(seed, WORLD_W, WORLD_D);
     this.field = new FossilField(seed, this.terrain, 12);
     this.scanner = new Scanner();
     this.storm = new Storm(180);
-    this.rover = new Rover(LANDER_X + 120, this.terrain.heightAt(LANDER_X + 120) - 16);
+    this.rover = new Rover(LANDER_X + 120, LANDER_Z + 120, 0);
+    this.rover.y = this.terrain.heightAt(this.rover.x, this.rover.z) - 14;
     this.rng = makeRng(seed ^ 0x1234abcd);
+  }
+
+  /** Projected camera target for the rover's current position.
+   *  The camera stores RAW projected coordinates (no ZOOM, no screen
+   *  centre): project() applies both itself. */
+  roverScreen() {
+    const px = (this.rover.x - this.rover.z) * ISO_COS;
+    const py = (this.rover.x + this.rover.z) * ISO_SIN - this.rover.y;
+    return [px, py];
+  }
+
+  /** Frame the title screen: the world's top corner sits ~150px from the
+   *  top so the sky and ringed planet show above the terrain, with the
+   *  lander and rover in the lower half. */
+  titleCamera() {
+    this.cam.px = 0;
+    this.cam.py = 280;
+  }
+
+  snapCamera() {
+    const [px, py] = this.roverScreen();
+    this.cam.px = px;
+    this.cam.py = py;
   }
 
   /** Start an expedition from the title screen. */
@@ -57,6 +85,7 @@ export class Game {
     this.hud.log('Press SPACE to scan. Bank fossils at the lander.', 'info');
     document.getElementById('layar-judul').hidden = true;
     document.getElementById('layar-akhir').hidden = true;
+    this.snapCamera();
   }
 
   restart() {
@@ -66,43 +95,43 @@ export class Game {
 
   scan() {
     if (this.state !== 'play') return;
-    if (!this.scanner.fire(this.rover.x, this.rover.y - 30)) return;
+    if (!this.scanner.fire(this.rover.x, this.rover.z)) return;
     this.hud.log('Scan fired — probing underground…', 'info');
   }
 
   update(dt) {
     this.t += dt;
     if (this.state !== 'play') return;
-    const nearLander = Math.abs(this.rover.x - LANDER_X) <= 200;
+    const nearLander = Math.hypot(this.rover.x - LANDER_X, this.rover.z - LANDER_Z) <= 200;
     this.scanner.update(dt, nearLander);
     // The pulse reveals fossils as its ring passes over them.
     if (this.scanner.pulse) {
       const p = this.scanner.pulse;
       const r = this.scanner.radius;
-      for (const f of this.field.unrevealedWithin(p.x, p.y, r)) {
+      for (const f of this.field.unrevealedWithin(p.x, p.z, r)) {
         f.revealed = true;
         this.hud.log(`Fossil signal detected in sector ${Math.round(f.x / 100) * 100}!`, 'find');
       }
     }
-    this.rover.update(dt, this.input, this.terrain, this.storm.speedFactor, WORLD_WIDTH - 60);
+    this.rover.update(dt, this.input, this.terrain, this.storm.speedFactor, WORLD_W - 60, WORLD_D - 60);
     // Dust from the wheels while moving.
-    if (Math.abs(this.rover.vx) > 40) {
+    if (Math.hypot(this.rover.vx, this.rover.vz) > 40) {
       this.rover.dustTimer -= dt;
       if (this.rover.dustTimer <= 0) {
         this.rover.dustTimer = 0.09;
-        this.spawnDust(this.rover.x - this.rover.dir * 24, this.rover.y + 2);
+        this.spawnDust(this.rover.x - this.rover.dir[0] * 24, this.rover.z - this.rover.dir[1] * 24);
       }
     }
     // Collect revealed fossils that are driven over.
-    const found = this.field.collectibleAt(this.rover.x);
+    const found = this.field.collectibleAt(this.rover.x, this.rover.z);
     if (found) {
       found.collected = true;
       this.carried.push(found);
       this.hud.log(`Fossil ${found.type.name} found! (+${found.type.value} pts, carry it to the lander)`, 'find');
-      this.burst(found.x, this.terrain.heightAt(found.x) + found.depth, found.type.color);
+      this.burst(found.x, found.z, found.type.color);
     }
     // Bank at the lander.
-    if (this.carried.length > 0 && Math.abs(this.rover.x - LANDER_X) <= 110) {
+    if (this.carried.length > 0 && Math.hypot(this.rover.x - LANDER_X, this.rover.z - LANDER_Z) <= 110) {
       const value = this.carried.reduce((s, f) => s + f.type.value, 0);
       this.bankedValue += value;
       this.bankedCount += this.carried.length;
@@ -111,16 +140,19 @@ export class Game {
     }
     this.storm.update(dt);
     // Camera follows the rover.
-    const targetCam = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, this.rover.x - 430));
-    this.camX += (targetCam - this.camX) * Math.min(1, dt * 6);
+    const [tpx, tpy] = this.roverScreen();
+    const k = Math.min(1, dt * 6);
+    this.cam.px += (tpx - this.cam.px) * k;
+    this.cam.py += (tpy - this.cam.py) * k;
     // Particles.
     for (const p of this.particles) {
       p.x += p.vx * dt;
+      p.z += p.vz * dt;
       p.y += p.vy * dt;
-      p.vy += 30 * dt;
+      p.vy += 120 * dt;
       p.life -= dt;
     }
-    this.particles = this.particles.filter((p) => p.life > 0);
+    this.particles = this.particles.filter((p) => p.life > 0 && p.y < p.ground + 4);
     // HUD.
     this.hud.setTimer(this.storm.mmss, this.storm.left <= 30);
     this.hud.setFossils(this.bankedCount, this.carried.length, TARGET_SCORE);
@@ -155,76 +187,91 @@ export class Game {
     document.getElementById('layar-akhir').hidden = false;
   }
 
-  spawnDust(x, y) {
+  spawnDust(x, z) {
+    const ground = this.terrain.heightAt(x, z);
     this.particles.push({
-      x, y, vx: -this.rover.dir * this.rng.range(10, 50), vy: -this.rng.range(8, 30),
-      life: this.rng.range(0.4, 0.9), size: this.rng.range(2, 5), color: '#c98d5f',
+      x, z, y: ground + 2,
+      vx: -this.rover.dir[0] * this.rng.range(10, 50),
+      vz: -this.rover.dir[1] * this.rng.range(10, 50),
+      vy: -this.rng.range(8, 30),
+      life: this.rng.range(0.4, 0.9), size: this.rng.range(2, 5), color: '#c98d5f', ground,
     });
   }
 
-  burst(x, y, color) {
+  burst(x, z, color) {
+    const ground = this.terrain.heightAt(x, z);
     for (let i = 0; i < 14; i += 1) {
       const a = this.rng.range(0, Math.PI * 2);
       const sp = this.rng.range(40, 160);
       this.particles.push({
-        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
-        life: this.rng.range(0.4, 0.8), size: this.rng.range(2, 4), color,
+        x, z, y: ground + 10,
+        vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: -this.rng.range(40, 120),
+        life: this.rng.range(0.4, 0.8), size: this.rng.range(2, 4), color, ground,
       });
     }
   }
 
-  drawLander(ctx, camX) {
-    const sx = LANDER_X - camX;
-    if (sx < -160 || sx > VIEW_W + 160) return;
-    const gy = this.terrain.heightAt(LANDER_X);
-    ctx.save();
-    ctx.translate(sx, gy);
-    // Legs.
+  drawLander(ctx, cam) {
+    const h = this.terrain.heightAt(LANDER_X, LANDER_Z);
+    const [sx, sy] = project(LANDER_X, LANDER_Z, h, cam);
+    // Pad.
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 78 * ZOOM, 30 * ZOOM, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#3a3f4a';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Iso box body.
+    const ux = [ISO_COS * 40 * ZOOM, ISO_SIN * 40 * ZOOM];
+    const vx = [-ISO_COS * 30 * ZOOM, ISO_SIN * 30 * ZOOM];
+    const c = [sx, sy - 81 * ZOOM];
+    const T1 = [c[0] + ux[0] + vx[0], c[1] + ux[1] + vx[1]];
+    const T2 = [c[0] + ux[0] - vx[0], c[1] + ux[1] - vx[1]];
+    const T3 = [c[0] - ux[0] - vx[0], c[1] - ux[1] - vx[1]];
+    const T4 = [c[0] - ux[0] + vx[0], c[1] - ux[1] + vx[1]];
+    const H = 34 * ZOOM;
+    // Legs (from the body's bottom corners to the ground).
     ctx.strokeStyle = '#9a938a';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(-34, -6);
-    ctx.lineTo(-48, 0);
-    ctx.moveTo(34, -6);
-    ctx.lineTo(48, 0);
+    for (const [wx, wy] of [[T1[0], T1[1] + H], [T2[0], T2[1] + H], [T4[0], T4[1] + H]]) {
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + (wx < sx ? -8 * ZOOM : 8 * ZOOM), sy + 4 * ZOOM);
+    }
     ctx.stroke();
-    // Body.
-    ctx.fillStyle = '#e8e2d2';
-    ctx.beginPath();
-    ctx.roundRect(-40, -58, 80, 54, 8);
-    ctx.fill();
-    ctx.fillStyle = '#c94f3d';
-    ctx.fillRect(-40, -58, 80, 10);
-    ctx.fillStyle = '#2b3a55';
-    ctx.beginPath();
-    ctx.roundRect(-24, -46, 48, 20, 5);
-    ctx.fill();
-    ctx.fillStyle = '#7ee0ff';
-    ctx.beginPath();
-    ctx.roundRect(-20, -43, 40, 14, 4);
-    ctx.fill();
-    // Dish antenna.
+    // Side faces (the two facing the viewer).
+    poly(ctx, [T1[0], T1[1], T2[0], T2[1], T2[0], T2[1] + H, T1[0], T1[1] + H], '#c9c2b2');
+    poly(ctx, [T4[0], T4[1], T1[0], T1[1], T1[0], T1[1] + H, T4[0], T4[1] + H], '#8a8578');
+    // Red stripe + window on the front-right face.
+    const mx = (T1[0] + T2[0]) / 2;
+    const my = (T1[1] + T2[1]) / 2;
+    const dx = (T2[0] - T1[0]) / 2;
+    const dy = (T2[1] - T1[1]) / 2;
+    poly(ctx, [mx - dx * 0.7, my - dy * 0.7 + 4 * ZOOM, mx + dx * 0.7, my + dy * 0.7 + 4 * ZOOM, mx + dx * 0.7, my + dy * 0.7 + 12 * ZOOM, mx - dx * 0.7, my - dy * 0.7 + 12 * ZOOM], '#c94f3d');
+    poly(ctx, [mx - 14 * ZOOM, my - 9.2 * ZOOM, mx + 14 * ZOOM, my - 6.8 * ZOOM, mx + 14 * ZOOM, my + 7.2 * ZOOM, mx - 14 * ZOOM, my + 4.8 * ZOOM], '#7ee0ff');
+    // Top face.
+    poly(ctx, [T1[0], T1[1], T2[0], T2[1], T3[0], T3[1], T4[0], T4[1]], '#e8e2d2');
+    // Dish antenna + beacon.
     ctx.strokeStyle = '#9a938a';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(0, -58);
-    ctx.lineTo(0, -84);
+    ctx.moveTo(sx, c[1]);
+    ctx.lineTo(sx, c[1] - 26 * ZOOM);
     ctx.stroke();
     ctx.fillStyle = '#d8d3c8';
     ctx.beginPath();
-    ctx.arc(0, -88, 12, Math.PI, 0);
+    ctx.arc(sx, c[1] - 30 * ZOOM, 12 * ZOOM, Math.PI, 0);
     ctx.fill();
-    // Beacon light.
     ctx.fillStyle = Math.sin(this.t * 4) > 0 ? '#ffd166' : '#8a6a20';
     ctx.beginPath();
-    ctx.arc(0, -96, 4, 0, Math.PI * 2);
+    ctx.arc(sx, c[1] - 38 * ZOOM, 4 * ZOOM, 0, Math.PI * 2);
     ctx.fill();
     // Label.
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.font = `bold ${Math.round(13 * ZOOM)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText('LANDER', 0, -104);
-    ctx.restore();
+    ctx.fillText('LANDER', sx, c[1] - 48 * ZOOM);
   }
 
   drawStormWall(ctx) {
@@ -265,19 +312,42 @@ export class Game {
 
   render() {
     const ctx = this.ctx;
-    const camX = this.state === 'title' ? 0 : this.camX;
-    this.sky.draw(ctx, camX, VIEW_W, VIEW_H, this.t);
-    this.terrain.draw(ctx, camX, VIEW_W, VIEW_H);
-    this.drawLander(ctx, camX);
-    this.field.draw(ctx, camX, VIEW_W, this.t);
-    this.scanner.draw(ctx, camX);
-    this.rover.draw(ctx, camX, this.t, true);
+    const cam = this.cam;
+    this.sky.draw(ctx, cam.px, VIEW_W, VIEW_H, this.t);
+    this.terrain.drawGround(ctx, cam, VIEW_W, VIEW_H);
+    // Depth-sorted objects: decor, fossils, lander, pulse, rover.
+    const objs = [];
+    const add = (x, z, d, kind, ref) => {
+      const h = this.terrain.heightAt(x, z);
+      const [sx, sy] = project(x, z, h, cam);
+      if (sx < -140 || sx > VIEW_W + 140 || sy < -160 || sy > VIEW_H + 160) return;
+      objs.push({ d, kind, ref });
+    };
+    for (const cr of this.terrain.craters) add(cr.x, cr.z, cr.x + cr.z, 'crater', cr);
+    for (const r of this.terrain.rocks) add(r.x, r.z, r.x + r.z, 'rock', r);
+    for (const k of this.terrain.crystals) add(k.x, k.z, k.x + k.z, 'crystal', k);
+    for (const f of this.field.fossils) {
+      if (!f.revealed || f.collected) continue;
+      add(f.x, f.z, f.x + f.z, 'fossil', f);
+    }
+    add(LANDER_X, LANDER_Z, LANDER_X + LANDER_Z, 'lander', null);
+    if (this.scanner.pulse) add(this.scanner.pulse.x, this.scanner.pulse.z, this.scanner.pulse.x + this.scanner.pulse.z - 1, 'pulse', null);
+    add(this.rover.x, this.rover.z, this.rover.x + this.rover.z, 'rover', null);
+    objs.sort((a, b) => a.d - b.d);
+    for (const o of objs) {
+      if (o.kind === 'crater' || o.kind === 'rock' || o.kind === 'crystal') this.terrain.drawDecor(ctx, cam, o.kind, o.ref);
+      else if (o.kind === 'fossil') this.field.drawFossil(ctx, cam, o.ref, this.t);
+      else if (o.kind === 'lander') this.drawLander(ctx, cam);
+      else if (o.kind === 'pulse') this.scanner.drawPulse(ctx, cam, this.terrain);
+      else if (o.kind === 'rover') this.rover.draw(ctx, cam, this.t, true);
+    }
     // Particles.
     for (const p of this.particles) {
+      const [sx, sy] = project(p.x, p.z, p.y, cam);
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x - camX, p.y, p.size, 0, Math.PI * 2);
+      ctx.arc(sx, sy, p.size, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -300,49 +370,51 @@ export class Game {
   applyShot(name) {
     if (name === 'start') {
       this.state = 'title';
+      this.titleCamera();
       return;
     }
     this.start();
     if (name === 'play') {
-      this.rover.x = 1750;
-      this.rover.y = this.terrain.heightAt(1750) - 16;
       this.storm.left = 132;
       this.scanner.energy = 70;
-      this.carried = [this.field.fossils[0]];
-      this.field.fossils[0].collected = true;
-      let revealed = 0;
-      for (const f of this.field.fossils) {
-        if (Math.abs(f.x - this.rover.x) < 480 && revealed < 3) {
-          f.revealed = true;
-          revealed += 1;
-        }
-      }
-      this.hud.log('Vex Wing Bone fossil found! (+150 pts, carry it to the lander)', 'find');
-      this.hud.log('Fossil signal detected in sector 1700!', 'find');
-      this.camX = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, this.rover.x - 430));
+      // Stage the rover at the midpoint of the two nearest fossils so
+      // both are in frame; reveal both, carry the nearer one.
+      const sorted = [...this.field.fossils].sort((a, b) =>
+        Math.hypot(a.x - 1500, a.z - 1200) - Math.hypot(b.x - 1500, b.z - 1200));
+      const [f1, f2] = sorted;
+      this.rover.x = (f1.x + f2.x) / 2;
+      this.rover.z = (f1.z + f2.z) / 2;
+      this.rover.y = this.terrain.heightAt(this.rover.x, this.rover.z) - 14;
+      f1.revealed = true;
+      f2.revealed = true;
+      const nearest = Math.hypot(f1.x - this.rover.x, f1.z - this.rover.z) <= Math.hypot(f2.x - this.rover.x, f2.z - this.rover.z) ? f1 : f2;
+      nearest.collected = true;
+      this.carried = [nearest];
+      this.hud.log(`Fossil ${nearest.type.name} found! (+${nearest.type.value} pts, carry it to the lander)`, 'find');
+      this.hud.log(`Fossil signal detected in sector ${Math.round(nearest.x / 100) * 100}!`, 'find');
+      this.snapCamera();
       this.hud.setTimer(this.storm.mmss, false);
       this.hud.setFossils(0, 1, TARGET_SCORE);
       this.hud.setEnergy(70, SCAN_MAX_ENERGY);
       this.hud.setScore(0);
       this.hud.setScanReady(true);
     } else if (name === 'scan') {
-      this.rover.x = 2350;
-      this.rover.y = this.terrain.heightAt(2350) - 16;
+      this.rover.x = 1500;
+      this.rover.z = 1350;
+      this.rover.y = this.terrain.heightAt(1500, 1350) - 14;
       this.storm.left = 118;
       this.scanner.energy = 80;
-      this.scanner.fire(this.rover.x, this.rover.y - 30);
+      this.scanner.fire(this.rover.x, this.rover.z);
       this.scanner.pulse.age = 0.35;
       this.scanner.energy = 55;
-      let revealed = 0;
-      for (const f of this.field.fossils) {
-        if (Math.abs(f.x - this.rover.x) < 260 && revealed < 4) {
-          f.revealed = true;
-          revealed += 1;
-        }
-      }
-      this.hud.log('Fossil signal detected in sector 2400!', 'find');
+      // Reveal the two nearest fossils so they are in frame with the pulse.
+      const sorted = [...this.field.fossils].sort((a, b) =>
+        Math.hypot(a.x - this.rover.x, a.z - this.rover.z) - Math.hypot(b.x - this.rover.x, b.z - this.rover.z));
+      sorted[0].revealed = true;
+      sorted[1].revealed = true;
+      this.hud.log('Fossil signal detected in sector 1500!', 'find');
       this.hud.log('Scan fired — probing underground…', 'info');
-      this.camX = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, this.rover.x - 430));
+      this.snapCamera();
       this.hud.setTimer(this.storm.mmss, false);
       this.hud.setFossils(0, 0, TARGET_SCORE);
       this.hud.setEnergy(55, SCAN_MAX_ENERGY);

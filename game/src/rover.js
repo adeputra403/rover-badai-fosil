@@ -1,109 +1,146 @@
-// Rover: simple physics on the terrain — acceleration, friction, gravity
-// along slopes (slower uphill, faster downhill), and the rover drawing
-// (body, spinning wheels, headlight cone, antenna).
+// Rover (isometric): 2D physics on the ground plane (x, z) —
+// acceleration, friction — and an iso box drawing with wheels,
+// headlight cone, and antenna. Screen directions: up = (-x, -z),
+// down = (+x, +z), left = (-x, +z), right = (+x, -z).
+// All drawn sizes are world units scaled by ZOOM (see iso.js).
+import { project, poly, ISO_COS, ISO_SIN, ZOOM } from './iso.js';
+
 export class Rover {
-  constructor(x, y) {
+  constructor(x, z, y) {
     this.x = x;
+    this.z = z;
     this.y = y;
     this.vx = 0;
-    this.dir = 1;
+    this.vz = 0;
+    this.dir = [1, 0]; // facing, world (dx, dz), unit length
     this.wheelAngle = 0;
     this.dustTimer = 0;
   }
 
-  update(dt, input, terrain, speedFactor, maxX) {
+  update(dt, input, terrain, speedFactor, maxX, maxZ) {
     const accel = 950;
     const maxSpeed = 265 * speedFactor;
-    if (input.left) {
-      this.vx -= accel * dt;
-      this.dir = -1;
-    }
-    if (input.right) {
-      this.vx += accel * dt;
-      this.dir = 1;
-    }
-    if (!input.left && !input.right) {
+    let ax = 0;
+    let az = 0;
+    if (input.up) { ax -= 1; az -= 1; }
+    if (input.down) { ax += 1; az += 1; }
+    if (input.left) { ax -= 1; az += 1; }
+    if (input.right) { ax += 1; az -= 1; }
+    if (ax !== 0 || az !== 0) {
+      const n = Math.hypot(ax, az);
+      this.vx += (ax / n) * accel * dt;
+      this.vz += (az / n) * accel * dt;
+    } else {
       // Friction: stops within ~0.5 s.
+      const sp = Math.hypot(this.vx, this.vz);
       const stop = 1400 * dt;
-      if (Math.abs(this.vx) <= stop) this.vx = 0;
-      else this.vx -= Math.sign(this.vx) * stop;
+      if (sp <= stop) { this.vx = 0; this.vz = 0; }
+      else { this.vx -= (this.vx / sp) * stop; this.vz -= (this.vz / sp) * stop; }
     }
-    // Gravity along the slope.
-    const slope = terrain.slopeAt(this.x);
-    this.vx -= slope * 520 * dt;
-    this.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.vx));
+    const sp0 = Math.hypot(this.vx, this.vz);
+    if (sp0 > maxSpeed) { this.vx *= maxSpeed / sp0; this.vz *= maxSpeed / sp0; }
     this.x = Math.max(60, Math.min(maxX, this.x + this.vx * dt));
-    this.y = terrain.heightAt(this.x) - 16;
-    this.wheelAngle += (this.vx / 11) * dt;
+    this.z = Math.max(60, Math.min(maxZ, this.z + this.vz * dt));
+    this.y = terrain.heightAt(this.x, this.z) - 14;
+    const sp = Math.hypot(this.vx, this.vz);
+    if (sp > 20) this.dir = [this.vx / sp, this.vz / sp];
+    this.wheelAngle += (sp / 11) * dt;
   }
 
-  draw(ctx, camX, t, headlightOn) {
-    const sx = this.x - camX;
-    const sy = this.y;
-    ctx.save();
-    ctx.translate(sx, sy);
-    // Headlight cone.
+  draw(ctx, cam, t, headlightOn) {
+    const [sx, sy] = project(this.x, this.z, this.y, cam);
+    const groundY = sy + 14 * ZOOM;
+    // Shadow on the ground.
+    ctx.beginPath();
+    ctx.ellipse(sx, groundY, 36 * ZOOM, 13 * ZOOM, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fill();
+    // Iso box axes: u = half-length along world +x, v = half-width along +z.
+    const ux = [ISO_COS * 30 * ZOOM, ISO_SIN * 30 * ZOOM];
+    const vx = [-ISO_COS * 22 * ZOOM, ISO_SIN * 22 * ZOOM];
+    const c = [sx, sy - 26 * ZOOM]; // body centre (above ground)
+    const T1 = [c[0] + ux[0] + vx[0], c[1] + ux[1] + vx[1]]; // front (bottom)
+    const T2 = [c[0] + ux[0] - vx[0], c[1] + ux[1] - vx[1]]; // right
+    const T3 = [c[0] - ux[0] - vx[0], c[1] - ux[1] - vx[1]]; // back (top)
+    const T4 = [c[0] - ux[0] + vx[0], c[1] - ux[1] + vx[1]]; // left
+    const H = 14 * ZOOM; // body height
+    // Headlight cone, from the front edge toward the facing direction.
     if (headlightOn) {
-      const beam = ctx.createLinearGradient(0, -14, this.dir * 190, -30);
-      beam.addColorStop(0, 'rgba(255,240,180,0.34)');
-      beam.addColorStop(1, 'rgba(255,240,180,0)');
-      ctx.fillStyle = beam;
+      const fdx = this.dir[0];
+      const fdz = this.dir[1];
+      const fx = ISO_COS * (fdx - fdz);
+      const fy = ISO_SIN * (fdx + fdz);
+      const fl = Math.hypot(fx, fy) || 1;
+      const ux2 = fx / fl;
+      const uy2 = fy / fl;
+      const px = -uy2;
+      const py = ux2;
+      const bx = c[0] + ux[0];
+      const by = c[1] + ux[1];
+      const reach = 150 * ZOOM;
+      const grad = ctx.createLinearGradient(bx, by, bx + ux2 * reach, by + uy2 * reach);
+      grad.addColorStop(0, 'rgba(255,240,180,0.30)');
+      grad.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(this.dir * 26, -16);
-      ctx.lineTo(this.dir * 190, -58);
-      ctx.lineTo(this.dir * 190, 4);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + ux2 * reach + px * 34 * ZOOM, by + uy2 * reach + py * 34 * ZOOM);
+      ctx.lineTo(bx + ux2 * reach - px * 34 * ZOOM, by + uy2 * reach - py * 34 * ZOOM);
       ctx.closePath();
       ctx.fill();
     }
-    // Body.
-    ctx.fillStyle = '#d8d3c8';
-    ctx.beginPath();
-    ctx.roundRect(-30, -34, 60, 22, 7);
-    ctx.fill();
-    ctx.fillStyle = '#b8b2a4';
-    ctx.beginPath();
-    ctx.roundRect(-30, -18, 60, 8, 3);
-    ctx.fill();
-    // Cabin + glass.
-    ctx.fillStyle = '#e8e2d2';
-    ctx.beginPath();
-    ctx.roundRect(-12, -48, 26, 18, 8);
-    ctx.fill();
-    ctx.fillStyle = '#7ee0ff';
-    ctx.beginPath();
-    ctx.roundRect(-8, -45, 18, 12, 5);
-    ctx.fill();
+    // Side faces (the two facing the viewer).
+    poly(ctx, [T1[0], T1[1], T2[0], T2[1], T2[0], T2[1] + H, T1[0], T1[1] + H], '#b8b2a4');
+    poly(ctx, [T4[0], T4[1], T1[0], T1[1], T1[0], T1[1] + H, T4[0], T4[1] + H], '#8a8578');
+    // Top face.
+    poly(ctx, [T1[0], T1[1], T2[0], T2[1], T3[0], T3[1], T4[0], T4[1]], '#e8e2d2');
+    // Cabin: smaller iso box on top, with a cyan glass face.
+    const k = 0.45;
+    const c2 = [sx, sy - 26 * ZOOM - H - 6 * ZOOM];
+    const u2 = [ux[0] * k, ux[1] * k];
+    const v2 = [vx[0] * k, vx[1] * k];
+    const C1 = [c2[0] + u2[0] + v2[0], c2[1] + u2[1] + v2[1]];
+    const C2 = [c2[0] + u2[0] - v2[0], c2[1] + u2[1] - v2[1]];
+    const C3 = [c2[0] - u2[0] - v2[0], c2[1] - u2[1] - v2[1]];
+    const C4 = [c2[0] - u2[0] + v2[0], c2[1] - u2[1] + v2[1]];
+    const H2 = 12 * ZOOM;
+    poly(ctx, [C1[0], C1[1], C2[0], C2[1], C2[0], C2[1] + H2, C1[0], C1[1] + H2], '#7ee0ff');
+    poly(ctx, [C4[0], C4[1], C1[0], C1[1], C1[0], C1[1] + H2, C4[0], C4[1] + H2], '#5aa8c0');
+    poly(ctx, [C1[0], C1[1], C2[0], C2[1], C3[0], C3[1], C4[0], C4[1]], '#f2ede0');
+    // Solar panel on the cabin roof.
+    const m = [(C1[0] + C3[0]) / 2, (C1[1] + C3[1]) / 2];
+    poly(ctx, [
+      m[0] + u2[0] * 0.8 + v2[0] * 0.8, m[1] + u2[1] * 0.8 + v2[1] * 0.8,
+      m[0] + u2[0] * 0.8 - v2[0] * 0.8, m[1] + u2[1] * 0.8 - v2[1] * 0.8,
+      m[0] - u2[0] * 0.8 - v2[0] * 0.8, m[1] - u2[1] * 0.8 - v2[1] * 0.8,
+      m[0] - u2[0] * 0.8 + v2[0] * 0.8, m[1] - u2[1] * 0.8 + v2[1] * 0.8,
+    ], '#2b3a55');
     // Antenna + blinking light.
     ctx.strokeStyle = '#8a8578';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(18, -34);
-    ctx.lineTo(24, -52);
+    ctx.moveTo(sx + 14 * ZOOM, sy - 26 * ZOOM - H - 6 * ZOOM);
+    ctx.lineTo(sx + 20 * ZOOM, sy - 26 * ZOOM - H - 22 * ZOOM);
     ctx.stroke();
     ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff5a5a' : '#7a2020';
     ctx.beginPath();
-    ctx.arc(24, -54, 3.5, 0, Math.PI * 2);
+    ctx.arc(sx + 20 * ZOOM, sy - 26 * ZOOM - H - 24 * ZOOM, 3.5 * ZOOM, 0, Math.PI * 2);
     ctx.fill();
-    // Wheels (3, spinning).
-    for (const wx of [-20, 0, 20]) {
+    // Wheels at the body's bottom corners (3 spokes, spinning).
+    for (const [wx, wy] of [[T1[0], T1[1] + H], [T2[0], T2[1] + H], [T3[0], T3[1] + H], [T4[0], T4[1] + H]]) {
       ctx.fillStyle = '#2b2b30';
       ctx.beginPath();
-      ctx.arc(wx, -4, 11, 0, Math.PI * 2);
+      ctx.ellipse(wx, wy, 9 * ZOOM, 5 * ZOOM, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#8a8578';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      for (let k = 0; k < 3; k += 1) {
-        const a = this.wheelAngle + (k * Math.PI) / 3;
-        ctx.moveTo(wx, -4);
-        ctx.lineTo(wx + Math.cos(a) * 9, -4 + Math.sin(a) * 9);
+      for (let kk = 0; kk < 3; kk += 1) {
+        const a = this.wheelAngle + (kk * Math.PI) / 3;
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + Math.cos(a) * 7 * ZOOM, wy + Math.sin(a) * 4 * ZOOM);
       }
       ctx.stroke();
-      ctx.fillStyle = '#55555e';
-      ctx.beginPath();
-      ctx.arc(wx, -4, 3.5, 0, Math.PI * 2);
-      ctx.fill();
     }
-    ctx.restore();
   }
 }

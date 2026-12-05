@@ -1,5 +1,6 @@
 // Bootstrap: read ?shot= & ?seed=, wire keyboard + on-screen button
-// input, then run the game loop. window.__roverGame is the QA hook.
+// input (4 iso directions), then run the game loop.
+// window.__roverGame is the QA hook.
 import { Game } from './game.js';
 
 const params = new URLSearchParams(location.search);
@@ -25,6 +26,8 @@ const hold = (id, key) => {
   el.addEventListener('pointerleave', off);
   el.addEventListener('pointercancel', off);
 };
+hold('tombol-atas', 'up');
+hold('tombol-bawah', 'down');
 hold('tombol-kiri', 'left');
 hold('tombol-kanan', 'right');
 document.getElementById('tombol-scan').addEventListener('click', (e) => {
@@ -33,7 +36,13 @@ document.getElementById('tombol-scan').addEventListener('click', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+    game.input.up = true;
+    e.preventDefault();
+  } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+    game.input.down = true;
+    e.preventDefault();
+  } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
     game.input.left = true;
     e.preventDefault();
   } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
@@ -48,7 +57,9 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('keyup', (e) => {
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') game.input.left = false;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') game.input.up = false;
+  else if (e.code === 'ArrowDown' || e.code === 'KeyS') game.input.down = false;
+  else if (e.code === 'ArrowLeft' || e.code === 'KeyA') game.input.left = false;
   else if (e.code === 'ArrowRight' || e.code === 'KeyD') game.input.right = false;
 });
 

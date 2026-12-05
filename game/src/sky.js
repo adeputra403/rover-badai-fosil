@@ -1,5 +1,6 @@
-// Planet sky: dusk gradient, two parallax star layers, ringed
-// planet, and distant mountain silhouettes. Drawn before the terrain.
+// Planet sky: dusk gradient, two parallax star layers, and a ringed
+// planet. Drawn before the terrain. (No mountain silhouette: in the
+// isometric view the horizon is the terrain itself.)
 import { makeRng } from './rng.js';
 
 export class Sky {
@@ -13,7 +14,6 @@ export class Sky {
     for (let i = 0; i < 70; i += 1) {
       this.starsNear.push({ x: rng.range(0, 2560), y: rng.range(0, 460), r: rng.range(1.2, 2.2), tw: rng.range(0, Math.PI * 2) });
     }
-    this.mountainSeed = rng.range(0, Math.PI * 2);
   }
 
   draw(ctx, camX, viewW, viewH, t) {
@@ -73,18 +73,5 @@ export class Sky {
       ctx.ellipse(px - 12, py + 14, 34, 9, 0.3, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    // Distant mountains (medium parallax).
-    ctx.beginPath();
-    ctx.moveTo(0, 560);
-    for (let sx = 0; sx <= viewW + 40; sx += 40) {
-      const wx = sx + camX * 0.45;
-      const y = 520 + 46 * Math.sin(wx * 0.004 + this.mountainSeed) + 18 * Math.sin(wx * 0.013 + 1.7);
-      ctx.lineTo(sx, y);
-    }
-    ctx.lineTo(viewW, 560);
-    ctx.closePath();
-    ctx.fillStyle = '#241533';
-    ctx.fill();
   }
 }
