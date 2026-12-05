@@ -1,5 +1,9 @@
 # Fossil Storm Rover
 
+[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/adeputra403/rover-badai-fosil/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/adeputra403/rover-badai-fosil/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+
 An expedition on planet Kriel: drive a rover across an alien planet's
 surface, scan underground to reveal fossils, collect them, then bank them
 at the lander before the dust storm hits in 3 minutes. Goal: bank fossils
